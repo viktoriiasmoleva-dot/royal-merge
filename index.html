@@ -116,9 +116,9 @@ header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   <div id="bottom">
     <button id="gen">⚒️<span class="cd" id="gen-cd"></span></button>
     <div id="shop">
-      <button data-tier="1">🌑<small>8 💰</small></button>
-      <button data-tier="2">🔩<small>25 💰</small></button>
-      <button data-tier="3">⚒️<small>60 💰</small></button>
+      <button data-tier="1" title="Случайный предмет 1 уровня">🎲<small>1 ур. · 8 💰</small></button>
+      <button data-tier="2" title="Случайный предмет 2 уровня">🎲<small>2 ур. · 25 💰</small></button>
+      <button data-tier="3" title="Случайный предмет 3 уровня">🎲<small>3 ур. · 60 💰</small></button>
     </div>
     <div id="trash" title="Сюда можно перетащить предмет, чтобы продать">🗑️</div>
   </div>
@@ -128,9 +128,9 @@ header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
   <div id="intro">
     <div class="intro-card">
       <h1>⚔️ Королевский Merge</h1>
-      <p>⚒️ Тапай по молоту внизу — кузница выдаёт руду. Без энергии, только короткий перерыв между выдачами!</p>
-      <p>🤝 Перетаскивай одинаковые предметы друг на друга — получишь предмет уровнем выше. Всего 9 ступеней: от руды до королевского кубка.</p>
-      <p>📜 Выполняй заказы наверху — за них дают золото и опыт. Золото можно тратить в лавке или обновлять заказы.</p>
+      <p>⚒️ Тапай по молоту внизу — кузница выдаёт случайные предметы из трёх цепочек: кузница, алхимия и клады. Без энергии, только короткий перерыв между выдачами!</p>
+      <p>🤝 Перетаскивай одинаковые предметы друг на друга — получишь предмет уровнем выше. В каждой цепочке 6 ступеней.</p>
+      <p>📜 Выполняй заказы наверху — нужен всего один предмет! За них дают золото и опыт.</p>
       <p>🗑️ Ненужное перетащи в корзину — продашь за монеты.</p>
       <button id="play-btn">⚔️ Играть</button>
       <div class="foot">Игра сохраняется автоматически. Прогресс не теряется.</div>
@@ -140,17 +140,17 @@ header{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 
 <script>
 'use strict';
-const W=6,H=8,MAX=9,SAVE_KEY='royalMergeSaveV1';
-const CHAIN=[
-  {e:'🌑',n:'Руда'},
-  {e:'🔩',n:'Слиток'},
-  {e:'⚒️',n:'Заготовка'},
-  {e:'⛏️',n:'Кирка'},
-  {e:'🗡️',n:'Кинжал'},
-  {e:'⚔️',n:'Меч'},
-  {e:'🛡️',n:'Щит'},
-  {e:'👑',n:'Корона'},
-  {e:'🏆',n:'Кубок'}
+const W=6,H=8,MAXT=6,SAVE_KEY='royalMergeSaveV2';
+const CHAINS=[
+  {name:'Кузница',base:30,items:[
+    {e:'🌑',n:'Руда'},{e:'🔩',n:'Слиток'},{e:'⚒️',n:'Заготовка'},
+    {e:'🗡️',n:'Кинжал'},{e:'⚔️',n:'Меч'},{e:'🛡️',n:'Щит'}]},
+  {name:'Алхимия',base:135,items:[
+    {e:'💧',n:'Роса'},{e:'🌿',n:'Травы'},{e:'🧪',n:'Зелье'},
+    {e:'🍯',n:'Эликсир'},{e:'📜',n:'Свиток'},{e:'🔮',n:'Талисман'}]},
+  {name:'Клады',base:265,items:[
+    {e:'🔹',n:'Осколок'},{e:'🔷',n:'Кристалл'},{e:'💎',n:'Самоцвет'},
+    {e:'🥇',n:'Медальон'},{e:'🗝️',n:'Ключ'},{e:'🏆',n:'Кубок'}]}
 ];
 const PRICES={1:8,2:25,3:60};
 const $=s=>document.querySelector(s);
@@ -160,31 +160,42 @@ let state=load();
 let cell=48,dragging=null,ghost=null,genReadyAt=0,lastToastT=0;
 
 function defState(){
-  return {v:1,coins:40,xp:0,level:1,sound:true,seen:false,
+  return {v:2,coins:40,xp:0,level:1,sound:true,seen:false,
     cells:Array(W*H).fill(null),
     orders:[newOrder(1),newOrder(1),newOrder(1)]};
 }
 function load(){
   try{
     const s=JSON.parse(localStorage.getItem(SAVE_KEY));
-    if(!s||s.v!==1||!Array.isArray(s.cells)||s.cells.length!==W*H||!Array.isArray(s.orders)||s.orders.length!==3) return defState();
-    return s;
+    if(s&&s.v===2&&Array.isArray(s.cells)&&s.cells.length===W*H&&Array.isArray(s.orders)&&s.orders.length===3) return s;
+    // миграция со старой версии (одна цепочка)
+    const old=JSON.parse(localStorage.getItem('royalMergeSaveV1'));
+    if(old&&old.v===1&&Array.isArray(old.cells)&&old.cells.length===W*H){
+      const n=defState();
+      n.level=old.level||1;n.xp=old.xp||0;n.coins=old.coins!=null?old.coins:40;n.sound=old.sound!==false;n.seen=!!old.seen;
+      n.cells=old.cells.map(c=>c?{c:0,t:c.t}:null);
+      save();
+      return n;
+    }
+    return defState();
   }catch(e){return defState();}
 }
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(state))}catch(e){}}
 
-function maxOrderTier(l){return Math.min(7,2+Math.floor((l-1)/2));}
+function maxOrderTier(l){return Math.min(MAXT,2+Math.floor((l-1)/2));}
 function newOrder(l){
   const m=maxOrderTier(l);
   const t=2+Math.floor(Math.random()*(m-1)); // 2..m
-  const need=t<=3?(2+(Math.random()<0.5?1:0)):(t<=5?2:1);
-  return {t,need,reward:t*12*need};
+  const c=Math.floor(Math.random()*CHAINS.length);
+  return {c,t,reward:t*15};
 }
 function xpNeed(l){return 100+(l-1)*50;}
-function countOnBoard(t){let n=0;for(const c of state.cells)if(c&&c.t===t)n++;return n;}
-function freeIdxs(){const f=[];state.cells.forEach((c,i)=>{if(!c)f.push(i)});return f;}
+function countOnBoard(c,t){let n=0;for(const x of state.cells)if(x&&x.c===c&&x.t===t)n++;return n;}
+function freeIdxs(){const f=[];state.cells.forEach((x,i)=>{if(!x)f.push(i)});return f;}
 function randFree(){const f=freeIdxs();if(!f.length)return -1;return f[Math.floor(Math.random()*f.length)];}
-function itemBG(t){const h=(t*34+180)%360;return `linear-gradient(160deg,hsl(${h} 45% 27%),hsl(${h} 50% 14%))`;}
+function itemBG(c,t){const h=(CHAINS[c].base+t*7)%360;return `linear-gradient(160deg,hsl(${h} 45% 27%),hsl(${h} 50% 14%))`;}
+function itemEmoji(c,t){return CHAINS[c].items[t-1].e;}
+function itemName(c,t){return CHAINS[c].items[t-1].n;}
 
 /* ---------- sound ---------- */
 let AC=null;
@@ -235,11 +246,11 @@ function render(opts){
   // orders
   ordersEl.innerHTML='';
   state.orders.forEach((o,i)=>{
-    const have=countOnBoard(o.t);
+    const have=countOnBoard(o.c,o.t);
     const d=document.createElement('div');
-    d.className='order'+(have<o.need?' cant':'');
-    d.innerHTML=`<div class="ic" title="${CHAIN[o.t-1].n}">${CHAIN[o.t-1].e}</div>
-      <div class="req">${CHAIN[o.t-1].n} ×${o.need}</div>
+    d.className='order'+(have<1?' cant':'');
+    d.innerHTML=`<div class="ic" title="${itemName(o.c,o.t)} · ${CHAINS[o.c].name}">${itemEmoji(o.c,o.t)}</div>
+      <div class="req">${itemName(o.c,o.t)}</div>
       <div class="rw">💰 ${o.reward}</div>
       <div class="row"><button class="del">Сдать</button><button class="ref" title="Обновить за 15 💰">↻</button></div>`;
     d.querySelector('.del').onclick=()=>deliver(i);
@@ -256,9 +267,9 @@ function render(opts){
     if(it){
       const el=document.createElement('div');
       el.className='item'+(opts.pop===i?' pop':'')+(opts.drop===i?' drop':'');
-      el.dataset.idx=i;el.style.background=itemBG(it.t);
-      el.textContent=CHAIN[it.t-1].e;
-      el.title=CHAIN[it.t-1].n;
+      el.dataset.idx=i;el.style.background=itemBG(it.c,it.t);
+      el.textContent=itemEmoji(it.c,it.t);
+      el.title=itemName(it.c,it.t);
       c.appendChild(el);
     }
     boardEl.appendChild(c);
@@ -270,17 +281,18 @@ function render(opts){
 }
 
 /* ---------- actions ---------- */
-function spawn(t){
+function spawn(c,t){
   const i=randFree();
   if(i<0)return -1;
-  state.cells[i]={t};
+  state.cells[i]={c,t};
   return i;
 }
 function genTap(){
   const now=Date.now();
   if(now<genReadyAt)return;
+  const c=Math.floor(Math.random()*CHAINS.length);
   const tier=(state.level>=2&&Math.random()<0.12)?2:1;
-  const i=spawn(tier);
+  const i=spawn(c,tier);
   if(i<0){sErr();toast('Нет свободных клеток — продай или слей что-нибудь');return;}
   genReadyAt=now+1500;
   initAudio();beep(tier===2?520:420,.06,'triangle',.1);
@@ -291,23 +303,24 @@ function buy(tier){
   if(state.coins<p){sErr();toast('Не хватает золота');return;}
   if(!freeIdxs().length){sErr();toast('Нет свободных клеток');return;}
   state.coins-=p;
-  const i=spawn(tier);
+  const c=Math.floor(Math.random()*CHAINS.length);
+  const i=spawn(c,tier);
   sCoin();render({drop:i});save();
 }
 function deliver(i){
   const o=state.orders[i];
-  if(countOnBoard(o.t)<o.need){
+  if(countOnBoard(o.c,o.t)<1){
     sErr();
     const card=ordersEl.children[i];
     if(card){card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake');}
-    toast('На поле нет столько: '+CHAIN[o.t-1].n);
+    toast('На поле нет: '+itemName(o.c,o.t));
     return;
   }
-  let left=o.need;
-  for(let k=0;k<state.cells.length&&left>0;k++){
-    if(state.cells[k]&&state.cells[k].t===o.t){state.cells[k]=null;left--;}
+  for(let k=0;k<state.cells.length;k++){
+    const x=state.cells[k];
+    if(x&&x.c===o.c&&x.t===o.t){state.cells[k]=null;break;}
   }
-  state.coins+=o.reward;state.xp+=o.t*o.need*3;
+  state.coins+=o.reward;state.xp+=o.t*4;
   state.orders[i]=newOrder(state.level);
   sCoin();toast('Заказ сдан! +'+o.reward+' 💰');
   checkLevel();render();save();
@@ -341,14 +354,14 @@ boardEl.addEventListener('pointerdown',e=>{
   e.preventDefault();
   const idx=+src.dataset.idx;
   const it=state.cells[idx];if(!it)return;
-  dragging={from:idx,t:it.t};
+  dragging={from:idx,t:it.t,c:it.c};
   src.style.visibility='hidden';
   ghost=document.createElement('div');
   ghost.className='ghost';
   ghost.style.width=cell+'px';ghost.style.height=cell+'px';
   ghost.style.fontSize=Math.floor(cell*0.52)+'px';
-  ghost.style.background=itemBG(it.t);
-  ghost.textContent=CHAIN[it.t-1].e;
+  ghost.style.background=itemBG(it.c,it.t);
+  ghost.textContent=itemEmoji(it.c,it.t);
   ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';
   document.body.appendChild(ghost);
 });
@@ -375,7 +388,7 @@ document.addEventListener('pointermove',e=>{
   const cur=state.cells[tg.idx];
   if(tg.idx===dragging.from)return;
   if(!cur)boardEl.children[tg.idx].classList.add('h-move');
-  else if(cur.t===dragging.t)boardEl.children[tg.idx].classList.add('h-merge');
+  else if(cur.t===dragging.t&&cur.c===dragging.c)boardEl.children[tg.idx].classList.add('h-merge');
 });
 document.addEventListener('pointerup',e=>{
   if(!dragging)return;
@@ -387,17 +400,17 @@ document.addEventListener('pointerup',e=>{
   if(tg&&tg.idx!==undefined&&tg.idx!==d.from){
     const cur=state.cells[tg.idx];
     if(!cur){ // переставить
-      state.cells[tg.idx]={t:d.t};state.cells[d.from]=null;
+      state.cells[tg.idx]={c:d.c,t:d.t};state.cells[d.from]=null;
       sMove();render();save();return;
     }
-    if(cur.t===d.t){ // слить
+    if(cur.t===d.t&&cur.c===d.c){ // слить
       state.cells[d.from]=null;
-      if(d.t>=MAX){ // два кубка = королевская награда
+      if(d.t>=MAXT){ // два верхних предмета = королевская награда
         state.cells[tg.idx]=null;state.coins+=200;
         sLvl();toast('👑 Королевская награда: +200 💰',2200);
       }else{
-        state.cells[tg.idx]={t:d.t+1};
-        state.xp+=(d.t+1)*2;
+        state.cells[tg.idx]={c:d.c,t:d.t+1};
+        state.xp+=(d.t+1)*3;
         sMerge(d.t+1);
         checkLevel();
         render({pop:tg.idx});save();return;
@@ -420,7 +433,7 @@ document.querySelectorAll('#shop button').forEach(b=>b.addEventListener('click',
 $('#sound-btn').addEventListener('click',()=>{state.sound=!state.sound;initAudio();render();save();});
 $('#coins').addEventListener('dblclick',()=>{
   if(confirm('Сбросить весь прогресс и начать заново?')){
-    localStorage.removeItem(SAVE_KEY);state=defState();save();render();
+    localStorage.removeItem(SAVE_KEY);localStorage.removeItem('royalMergeSaveV1');state=defState();save();render();
   }
 });
 $('#play-btn').addEventListener('click',()=>{
